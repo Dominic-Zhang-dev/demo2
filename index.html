@@ -1,0 +1,1816 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>高考数学 · 第18题 立体几何截面与外接球（3D互动演示）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ivory: rgba(250, 244, 232, 0.94);
+      --ivory-solid: #f7f1e6;
+      --amber: #d9822b;
+      --amber-bright: #f5b841;
+      --ink: #2c241b;
+      --chalk-bg: #1f2421;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      background-color: #b87439;
+      color: var(--ink);
+      user-select: none;
+    }
+
+    .serif-title {
+      font-family: 'Noto Serif SC', 'Songti SC', Georgia, serif;
+    }
+
+    /* 3D Canvas Container */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      cursor: grab;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+    #canvas-container.pointer-hover {
+      cursor: pointer;
+    }
+
+    /* 3D Projected Labels Layer */
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      overflow: hidden;
+    }
+
+    .vertex-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      font-family: 'Noto Serif SC', Georgia, serif;
+      font-style: italic;
+      font-weight: 700;
+      font-size: 15px;
+      color: #fffdf7;
+      text-shadow: 0 1px 4px rgba(30, 18, 5, 0.85), 0 0 8px rgba(217, 130, 43, 0.65);
+      transition: opacity 0.25s ease;
+      white-space: nowrap;
+    }
+    .vertex-label.mid {
+      color: #ffe89e;
+      font-size: 16px;
+      text-shadow: 0 1px 5px rgba(30, 18, 5, 0.95), 0 0 10px rgba(245, 184, 65, 0.9);
+    }
+    .vertex-label.center-o {
+      color: #ffffff;
+      font-size: 16px;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9), 0 0 12px rgba(245, 184, 65, 1);
+    }
+
+    .floating-callout {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: rgba(255, 251, 242, 0.95);
+      border: 1.5px solid rgba(217, 130, 43, 0.55);
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #3a2a18;
+      box-shadow: 0 6px 18px rgba(60, 35, 10, 0.22);
+      white-space: nowrap;
+      backdrop-filter: blur(8px);
+      transition: opacity 0.3s ease;
+    }
+
+    /* Dynamic SVG Leader Line */
+    #leader-svg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    /* Glass Ivory Card */
+    .ivory-card {
+      background: var(--ivory);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      box-shadow: 0 14px 36px rgba(64, 38, 12, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    }
+
+    /* Chalkboard Styling */
+    .chalkboard {
+      background:
+        radial-gradient(ellipse at 25% 20%, rgba(56, 72, 62, 0.45), transparent 65%),
+        radial-gradient(ellipse at 80% 85%, rgba(45, 58, 50, 0.4), transparent 60%),
+        linear-gradient(160deg, #1d2420 0%, #232b26 50%, #1a201c 100%);
+      border: 3px solid #594430;
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.65), 0 6px 16px rgba(0, 0, 0, 0.2);
+      color: #eef2ec;
+    }
+
+    .chalk-step {
+      transition: all 0.35s ease;
+      border: 1px solid transparent;
+    }
+    .chalk-step.active {
+      background: rgba(245, 184, 65, 0.08);
+      border: 1px solid rgba(245, 184, 65, 0.35);
+      border-radius: 10px;
+    }
+    .chalk-formula {
+      display: inline-block;
+      border: 1px dashed rgba(245, 184, 65, 0.72);
+      background: rgba(245, 184, 65, 0.1);
+      color: #ffe28a;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 600;
+      margin-top: 4px;
+    }
+
+    /* Custom Range Slider */
+    input[type="range"].amber-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(180, 130, 70, 0.28);
+      outline: none;
+    }
+    input[type="range"].amber-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #fff6df, #f5b841);
+      border: 2px solid #c9731e;
+      box-shadow: 0 2px 6px rgba(130, 70, 15, 0.4);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].amber-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* Custom Scrollbar for Chalkboard */
+    .chalk-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .chalk-scroll::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 4px;
+    }
+    .chalk-scroll::-webkit-scrollbar-thumb {
+      background: rgba(245, 184, 65, 0.35);
+      border-radius: 4px;
+    }
+
+    /* Panel Transitions */
+    #right-panel {
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+    }
+    #right-panel.panel-hidden {
+      transform: translateX(115%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #bottom-dock-wrap {
+      transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+    }
+    #bottom-dock-wrap.dock-hidden {
+      transform: translateY(120%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #overview-banner {
+      transition: transform 0.45s ease, opacity 0.4s ease;
+    }
+    #overview-banner.banner-hidden {
+      transform: translate(-50%, -140%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .subq-row {
+      transition: all 0.2s ease;
+    }
+    .subq-row.active {
+      background: linear-gradient(90deg, rgba(245, 184, 65, 0.22), rgba(245, 184, 65, 0.08));
+      border-color: #d9822b;
+      box-shadow: 0 2px 10px rgba(217, 130, 43, 0.16);
+    }
+
+    .chapter-btn {
+      transition: all 0.2s ease;
+    }
+    .chapter-btn.active {
+      background: linear-gradient(135deg, #f5b841, #d9822b);
+      color: #fff;
+      border-color: #c26e1a;
+      box-shadow: 0 2px 8px rgba(217, 130, 43, 0.4);
+    }
+
+    .layer-toggle {
+      transition: all 0.2s ease;
+    }
+    .layer-toggle .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #c8bba8;
+      transition: all 0.2s ease;
+    }
+    .layer-toggle.on .dot {
+      background: #e89128;
+      box-shadow: 0 0 6px rgba(232, 145, 40, 0.85);
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- 3D-to-2D Projected Labels & Callouts -->
+  <div id="labels-layer"></div>
+
+  <!-- Dynamic Curved SVG Leader Line -->
+  <svg id="leader-svg" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="glow-line" x="-20%" y="-20%" width="140%" height="140%">
+        <feGaussianBlur stdDeviation="3" result="blur" />
+        <feMerge>
+          <feMergeNode in="blur" />
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>
+      </filter>
+    </defs>
+    <path id="leader-path-glow" d="" fill="none" stroke="#f5b841" stroke-width="3.5" stroke-opacity="0.45" filter="url(#glow-line)" />
+    <path id="leader-path-core" d="" fill="none" stroke="#d95b2b" stroke-width="1.8" stroke-dasharray="6 4" stroke-linecap="round" />
+    <circle id="leader-dot-start" cx="-50" cy="-50" r="4" fill="#ffe694" stroke="#d95b2b" stroke-width="1.5" />
+    <circle id="leader-dot-end" cx="-50" cy="-50" r="4.5" fill="#fff4d1" stroke="#d9822b" stroke-width="2" />
+  </svg>
+
+  <!-- Overview Mode Top Banner -->
+  <div id="overview-banner" class="banner-hidden fixed top-4 left-1/2 -translate-x-1/2 z-30 ivory-card rounded-full px-5 py-2.5 flex items-center gap-3 max-w-[92vw]">
+    <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
+    <span class="text-xs sm:text-sm font-semibold text-amber-950 truncate">高考数学模拟卷 · 实体互动试卷（点击试卷第 18 题破壁进入）</span>
+    <button id="btn-enter-q18" class="shrink-0 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-semibold px-3 py-1 rounded-full shadow transition">
+      进入第 18 题
+    </button>
+  </div>
+
+  <!-- Right Floating Teaching Panel -->
+  <aside id="right-panel" class="fixed top-3 right-3 bottom-3 w-[340px] sm:w-[378px] max-w-[calc(100vw-24px)] z-20 ivory-card rounded-2xl p-3.5 flex flex-col gap-2.5">
+    <!-- Top Header -->
+    <div class="flex items-center justify-between">
+      <span class="bg-gradient-to-r from-amber-700 to-amber-600 text-amber-50 text-xs font-bold px-2.5 py-1 rounded-full shadow-sm">
+        高考数学 · 第 18 题
+      </span>
+      <span class="text-xs font-semibold text-amber-900/75 bg-amber-900/10 px-2.5 py-1 rounded-full">
+        解答题 · 12 分
+      </span>
+    </div>
+    <h1 class="serif-title text-lg sm:text-xl font-bold text-stone-900 tracking-wide leading-tight -mt-1">
+      立体几何截面与外接球
+    </h1>
+
+    <!-- Problem Statement Card -->
+    <div class="bg-white/75 border border-amber-900/10 rounded-xl p-2.5 shadow-sm">
+      <div class="flex items-center justify-between mb-1.5">
+        <span class="text-[11px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded">原题内容</span>
+        <span class="text-[10px] text-stone-500">点击小问切换推演与 3D 视角</span>
+      </div>
+      <div class="flex gap-2 items-start">
+        <p class="text-xs leading-relaxed text-stone-800 flex-1">
+          <strong class="font-bold">18.</strong> 如图，在棱长为 2 的正方体
+          <span class="italic font-serif">ABCD–A<sub>1</sub>B<sub>1</sub>C<sub>1</sub>D<sub>1</sub></span>
+          中，<span class="italic font-serif">E、F、G</span> 分别为棱
+          <span class="italic font-serif">AB、BC、AA<sub>1</sub></span> 的中点。
+        </p>
+        <!-- Mini SVG Cube Diagram -->
+        <svg viewBox="0 0 90 82" class="w-[74px] h-[68px] shrink-0">
+          <!-- Back dashed edges -->
+          <line x1="30" y1="14" x2="30" y2="52" stroke="#8b7d6b" stroke-width="1" stroke-dasharray="2.5 2" />
+          <line x1="30" y1="52" x2="14" y2="68" stroke="#8b7d6b" stroke-width="1" stroke-dasharray="2.5 2" />
+          <line x1="30" y1="52" x2="72" y2="52" stroke="#8b7d6b" stroke-width="1" stroke-dasharray="2.5 2" />
+          <!-- Hexagon fill -->
+          <polygon points="35,68 64,60 72,33 51,14 22,22 14,49" fill="rgba(245,184,65,0.42)" stroke="#d9822b" stroke-width="1.2" />
+          <!-- Front solid edges -->
+          <rect x="14" y="30" width="42" height="38" fill="none" stroke="#3b2f22" stroke-width="1.2" />
+          <line x1="14" y1="30" x2="30" y2="14" stroke="#3b2f22" stroke-width="1.2" />
+          <line x1="56" y1="30" x2="72" y2="14" stroke="#3b2f22" stroke-width="1.2" />
+          <line x1="56" y1="68" x2="72" y2="52" stroke="#3b2f22" stroke-width="1.2" />
+          <line x1="30" y1="14" x2="72" y2="14" stroke="#3b2f22" stroke-width="1.2" />
+          <line x1="72" y1="14" x2="72" y2="52" stroke="#3b2f22" stroke-width="1.2" />
+          <!-- Labels -->
+          <text x="6" y="75" font-size="8" font-style="italic" fill="#3b2f22">A</text>
+          <text x="55" y="77" font-size="8" font-style="italic" fill="#3b2f22">B</text>
+          <text x="74" y="56" font-size="8" font-style="italic" fill="#3b2f22">C</text>
+          <text x="33" y="77" font-size="8" font-style="italic" fill="#b85d00" font-weight="bold">E</text>
+          <text x="66" y="66" font-size="8" font-style="italic" fill="#b85d00" font-weight="bold">F</text>
+          <text x="5" y="52" font-size="8" font-style="italic" fill="#b85d00" font-weight="bold">G</text>
+          <text x="24" y="10" font-size="7.5" font-style="italic" fill="#3b2f22">D₁</text>
+          <text x="73" y="12" font-size="7.5" font-style="italic" fill="#3b2f22">C₁</text>
+        </svg>
+      </div>
+
+      <!-- 3 Clickable Sub-questions -->
+      <div class="mt-2 flex flex-col gap-1.5">
+        <button data-subq="1" class="subq-row w-full text-left px-2.5 py-1.5 rounded-lg border border-stone-200/90 bg-white/70 hover:bg-amber-50/80 flex items-center justify-between gap-2 text-xs">
+          <span class="text-stone-800">(1) 求证：<i class="font-serif">DB<sub>1</sub></i> ⊥ 平面 <i class="font-serif">EFG</i>。</span>
+          <span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-stone-100 text-stone-600">线面垂直</span>
+        </button>
+        <button data-subq="2" class="subq-row active w-full text-left px-2.5 py-1.5 rounded-lg border border-stone-200/90 bg-white/70 hover:bg-amber-50/80 flex items-center justify-between gap-2 text-xs">
+          <span class="text-stone-800">(2) 求过 <i class="font-serif">E、F、G</i> 三点的截面面积。</span>
+          <span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-400/30 text-amber-900">正六边形截面</span>
+        </button>
+        <button data-subq="3" class="subq-row w-full text-left px-2.5 py-1.5 rounded-lg border border-stone-200/90 bg-white/70 hover:bg-amber-50/80 flex items-center justify-between gap-2 text-xs">
+          <span class="text-stone-800">(3) 求该正方体的外接球半径 <i class="font-serif">R</i>。</span>
+          <span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-stone-100 text-stone-600">外接球半径</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Chalkboard Panel -->
+    <div id="chalkboard-box" class="chalkboard rounded-xl p-3 flex-1 min-h-0 flex flex-col">
+      <div class="text-center text-xs font-semibold tracking-widest text-amber-200/90 border-b border-white/10 pb-1.5 mb-2 shrink-0">
+        黑板解题 · 第 18 题从零板书
+      </div>
+      <div id="chalk-steps-container" class="chalk-scroll flex-1 overflow-y-auto pr-1 space-y-2.5 text-xs leading-relaxed">
+        <!-- Steps dynamically updated & highlighted by JS -->
+        <div id="chalk-step-1" class="chalk-step p-2">
+          <div class="text-amber-300 font-bold mb-0.5">一、定框 · 找三中点</div>
+          <div class="text-stone-200/95">正方体棱长 2，取中点 E(AB)、F(BC)、G(AA<sub>1</sub>)。</div>
+        </div>
+        <div id="chalk-step-2" class="chalk-step p-2 opacity-30">
+          <div class="text-amber-300 font-bold mb-0.5">二、同面直连</div>
+          <div class="text-stone-200/95">底面连 EF，前面连 EG。</div>
+        </div>
+        <div id="chalk-step-3" class="chalk-step p-2 opacity-30">
+          <div class="text-amber-300 font-bold mb-0.5">三、平行补全截面</div>
+          <div class="text-stone-200/95">平行面交线平行 ⇒ 依次得中点 H、I、J，闭合为</div>
+          <div class="chalk-formula">正六边形 EFHIJG</div>
+        </div>
+        <div id="chalk-step-4" class="chalk-step p-2 opacity-30">
+          <div class="text-amber-300 font-bold mb-0.5">四、拆 6 个正 △ 求面积</div>
+          <div class="text-stone-200/95">边长 EF = √2，内角 120° ⇒</div>
+          <div class="chalk-formula">S = 6 × (√3/4)(√2)² = 3√3</div>
+        </div>
+        <div id="chalk-step-5" class="chalk-step p-2 opacity-30">
+          <div class="text-amber-300 font-bold mb-0.5">五、垂直与外接球</div>
+          <div class="text-stone-200/95">DB<sub>1</sub> ⊥ EF, EG ⇒ DB<sub>1</sub> ⊥ 平面 EFG；体对角线 2√3 ⇒</div>
+          <div class="chalk-formula">R = √3</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer Action Buttons -->
+    <div class="grid grid-cols-4 gap-1.5 shrink-0 pt-0.5">
+      <button id="btn-back-paper" class="bg-white/85 hover:bg-amber-50 border border-amber-900/15 text-stone-800 text-xs font-semibold py-2 rounded-xl shadow-sm transition">
+        放回试卷 ↩
+      </button>
+      <button id="btn-prev-step" class="bg-white/85 hover:bg-amber-50 border border-amber-900/15 text-stone-800 text-xs font-semibold py-2 rounded-xl shadow-sm transition">
+        ‹ 上一步
+      </button>
+      <button id="btn-next-step" class="bg-white/85 hover:bg-amber-50 border border-amber-900/15 text-stone-800 text-xs font-semibold py-2 rounded-xl shadow-sm transition">
+        下一步 ›
+      </button>
+      <button id="btn-reset-all" class="bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-stone-900 text-xs font-bold py-2 rounded-xl shadow-sm transition">
+        ↺ 重置
+      </button>
+    </div>
+  </aside>
+
+  <!-- Bottom-Left Floating Subtitle & Control Dock -->
+  <div id="bottom-dock-wrap" class="fixed bottom-3 left-3 z-20 flex flex-col gap-2 w-[calc(100vw-24px)] sm:w-[540px] max-w-[calc(100vw-396px)] min-w-[300px]">
+    <!-- Subtitle Bar -->
+    <div id="subtitle-bar" class="bg-stone-900/88 backdrop-blur-md border border-amber-400/30 rounded-2xl px-3.5 py-2.5 flex items-center gap-3 shadow-xl text-stone-100">
+      <div id="stage-badge" class="shrink-0 bg-gradient-to-b from-amber-400 to-amber-600 text-stone-950 rounded-xl px-2.5 py-1 text-center leading-tight shadow">
+        <div id="stage-badge-num" class="text-xs font-extrabold">01</div>
+        <div id="stage-badge-name" class="text-[10px] font-bold">读题破壁</div>
+      </div>
+      <div id="subtitle-text" class="flex-1 text-xs sm:text-sm leading-snug font-medium text-amber-50">
+        先看考卷第 18 题：棱长为 2 的正方体里，只给了三个中点 E、F、G。
+      </div>
+      <button id="btn-cc" title="开关字幕" class="shrink-0 text-[11px] font-bold px-2 py-1 rounded-md border border-amber-300/40 bg-amber-400/20 text-amber-200 hover:bg-amber-400/35 transition">
+        CC
+      </button>
+    </div>
+
+    <!-- Main Control Dock -->
+    <div class="ivory-card rounded-2xl px-3.5 py-2.5 flex flex-col gap-2">
+      <!-- Row 1: Play/Pause + 6 Chapters + Time -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="btn-play-pause" class="bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-stone-950 text-xs font-bold px-3 py-1.5 rounded-full shadow-sm flex items-center gap-1.5 shrink-0 transition">
+          <span id="play-icon">⏸</span>
+          <span id="play-label">暂停讲解</span>
+        </button>
+
+        <div class="flex items-center gap-1 flex-wrap flex-1">
+          <button data-stage="1" class="chapter-btn active text-[11px] font-semibold px-2 py-1 rounded-full border border-amber-900/15 bg-white/75 text-stone-700">①破壁</button>
+          <button data-stage="2" class="chapter-btn text-[11px] font-semibold px-2 py-1 rounded-full border border-amber-900/15 bg-white/75 text-stone-700">②连线</button>
+          <button data-stage="3" class="chapter-btn text-[11px] font-semibold px-2 py-1 rounded-full border border-amber-900/15 bg-white/75 text-stone-700">③补全</button>
+          <button data-stage="4" class="chapter-btn text-[11px] font-semibold px-2 py-1 rounded-full border border-amber-900/15 bg-white/75 text-stone-700">④面积</button>
+          <button data-stage="5" class="chapter-btn text-[11px] font-semibold px-2 py-1 rounded-full border border-amber-900/15 bg-white/75 text-stone-700">⑤外接球</button>
+          <button data-stage="6" class="chapter-btn text-[11px] font-semibold px-2 py-1 rounded-full border border-amber-900/15 bg-white/75 text-stone-700">⑥切片</button>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0 ml-auto">
+          <span id="time-display" class="text-[11px] font-mono font-semibold text-stone-700">0:00 / 0:52</span>
+          <button id="btn-replay" title="从头重播" class="w-6 h-6 rounded-full bg-white/80 hover:bg-amber-100 border border-amber-900/15 flex items-center justify-center text-xs text-stone-700 transition">
+            ↺
+          </button>
+        </div>
+      </div>
+
+      <!-- Timeline Scrubber -->
+      <input id="timeline-slider" type="range" min="0" max="52" step="0.05" value="0" class="amber-slider w-full" />
+
+      <!-- Row 2: Layer Toggles + Parallel Slice Slider -->
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs pt-0.5">
+        <div class="flex items-center gap-2.5">
+          <button id="toggle-sphere" class="layer-toggle on flex items-center gap-1 text-stone-700 font-medium hover:text-amber-800">
+            <span class="dot"></span><span>球壳</span>
+          </button>
+          <button id="toggle-section" class="layer-toggle on flex items-center gap-1 text-stone-700 font-medium hover:text-amber-800">
+            <span class="dot"></span><span>截面</span>
+          </button>
+          <button id="toggle-aux" class="layer-toggle on flex items-center gap-1 text-stone-700 font-medium hover:text-amber-800">
+            <span class="dot"></span><span>辅助线</span>
+          </button>
+          <button id="toggle-labels" class="layer-toggle on flex items-center gap-1 text-stone-700 font-medium hover:text-amber-800">
+            <span class="dot"></span><span>标签</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 flex-1 min-w-[230px] justify-end">
+          <span class="text-[11px] font-semibold text-stone-700 shrink-0">平行切片 <i>d</i></span>
+          <input id="slice-slider" type="range" min="-2.85" max="2.85" step="0.01" value="0" class="amber-slider w-24 sm:w-28" />
+          <span id="slice-readout" class="text-[11px] font-mono font-bold text-amber-900 bg-amber-100/80 px-1.5 py-0.5 rounded whitespace-nowrap">
+            d=+0.00 S=3√3
+          </span>
+          <button id="btn-slice-zero" class="text-[11px] font-bold px-2 py-0.5 rounded-full border border-amber-600/40 bg-amber-50 hover:bg-amber-200/70 text-amber-900 transition shrink-0">
+            d=0
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 高考数学第 18 题 · 立体几何截面与外接球（实体试卷破壁 3D 互动演示）
+     * ============================================================================
+     */
+
+    // --- 1. Stage Metadata & 52-Second Timeline Definition ---
+    const TOTAL_DURATION = 52.0;
+    const STAGES = [
+      {
+        id: 1,
+        start: 0,
+        end: 8,
+        num: '01',
+        name: '读题破壁',
+        subtitle: '先看考卷第 18 题：棱长为 2 的正方体里，只给了三个中点 E、F、G。',
+        subq: 2,
+        chalkStep: 1,
+        cam: { theta: -0.45, phi: 1.02, radius: 7.4, target: [-1.15, 1.55, 0.2] }
+      },
+      {
+        id: 2,
+        start: 8,
+        end: 17,
+        num: '02',
+        name: '同面直连',
+        subtitle: '同一平面内的两点可直接连线：底面连 EF，前面连 EG。',
+        subq: 2,
+        chalkStep: 2,
+        cam: { theta: -0.25, phi: 1.08, radius: 6.8, target: [-1.15, 1.6, 0.2] }
+      },
+      {
+        id: 3,
+        start: 17,
+        end: 27,
+        num: '03',
+        name: '平行补全',
+        subtitle: '闭合瞬间——一个对称的 <span class="text-amber-300 font-bold">发光正六边形</span> 完整成型！',
+        subq: 2,
+        chalkStep: 3,
+        cam: { theta: 0.12, phi: 1.05, radius: 6.7, target: [-1.15, 1.65, 0.15] }
+      },
+      {
+        id: 4,
+        start: 27,
+        end: 37,
+        num: '04',
+        name: '拆解面积',
+        subtitle: '将正六边形拆成 6 个边长为 √2 的正三角形，总面积 <span class="text-amber-300 font-bold">S = 3√3</span>。',
+        subq: 2,
+        chalkStep: 4,
+        cam: { theta: 0.62, phi: 0.96, radius: 6.5, target: [-1.15, 1.65, 0.15] }
+      },
+      {
+        id: 5,
+        start: 37,
+        end: 46,
+        num: '05',
+        name: '垂直与外接球',
+        subtitle: '以中心 O 为球心，体对角线长 2√3，外接球半径 <span class="text-amber-300 font-bold">R = √3</span>。',
+        subq: 3,
+        chalkStep: 5,
+        cam: { theta: 0.95, phi: 1.04, radius: 7.2, target: [-1.15, 1.7, 0.1] }
+      },
+      {
+        id: 6,
+        start: 46,
+        end: 52,
+        num: '06',
+        name: '自由切片',
+        subtitle: '现在拖动下方 <span class="text-amber-300 font-bold">平行切片 d</span>，亲眼观察截面如何在正三角形与正六边形间自由演变！',
+        subq: 2,
+        chalkStep: 5,
+        cam: { theta: 0.32, phi: 1.06, radius: 6.9, target: [-1.15, 1.65, 0.15] }
+      }
+    ];
+
+    const OVERVIEW_CAM = { theta: 0.0, phi: 0.36, radius: 13.8, target: [0.0, 0.0, 0.3] };
+
+    // --- 2. Application State ---
+    const state = {
+      mode: 'focus', // 'overview' | 'focus'
+      playing: true,
+      time: 0.0,
+      stage: 1,
+      sliceD: 0.0,
+      userDraggingSlice: false,
+      ccVisible: true,
+      layers: {
+        sphere: true,
+        section: true,
+        aux: true,
+        labels: true
+      },
+      currentArea: 3 * Math.sqrt(3),
+      currentShapeName: '正六边形'
+    };
+
+    // --- 3. Exact Cube Coordinates & Edge Topology ---
+    // Math (u,v,w) in [-1,1]^3 mapped to Three.js (X=v, Y=w, Z=u)
+    function uvwToVec3(u, v, w) {
+      return new THREE.Vector3(v, w, u);
+    }
+
+    const VERTICES_UVW = {
+      D:  [-1, -1, -1],
+      A:  [ 1, -1, -1],
+      B:  [ 1,  1, -1],
+      C:  [-1,  1, -1],
+      D1: [-1, -1,  1],
+      A1: [ 1, -1,  1],
+      B1: [ 1,  1,  1],
+      C1: [-1,  1,  1]
+    };
+
+    const MIDPOINTS_UVW = {
+      E: [ 1,  0, -1], // mid AB
+      F: [ 0,  1, -1], // mid BC
+      G: [ 1, -1,  0], // mid AA1
+      H: [-1,  1,  0], // mid CC1
+      I: [-1,  0,  1], // mid C1D1
+      J: [ 0, -1,  1]  // mid A1D1
+    };
+
+    const CUBE_EDGE_PAIRS = [
+      ['A', 'B'], ['B', 'C'], ['C', 'D'], ['D', 'A'],
+      ['A1', 'B1'], ['B1', 'C1'], ['C1', 'D1'], ['D1', 'A1'],
+      ['A', 'A1'], ['B', 'B1'], ['C', 'C1'], ['D', 'D1']
+    ];
+
+    // --- 4. Procedural Canvas Textures (Wood Desk + 2-Page Gaokao Paper) ---
+    function createWoodTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 1024;
+      const ctx = canvas.getContext('2d');
+
+      const grad = ctx.createLinearGradient(0, 0, 1024, 1024);
+      grad.addColorStop(0, '#c8803c');
+      grad.addColorStop(0.5, '#b86f2e');
+      grad.addColorStop(1, '#a65e23');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 1024, 1024);
+
+      // Warm oak wood grain streaks
+      for (let i = 0; i < 420; i++) {
+        const y = Math.random() * 1024;
+        const h = 1 + Math.random() * 4;
+        ctx.fillStyle = i % 2 === 0
+          ? `rgba(115, 58, 16, ${0.05 + Math.random() * 0.08})`
+          : `rgba(235, 175, 105, ${0.04 + Math.random() * 0.06})`;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        const wave = (Math.random() - 0.5) * 18;
+        ctx.bezierCurveTo(340, y + wave, 680, y - wave, 1024, y + wave * 0.5);
+        ctx.lineTo(1024, y + h);
+        ctx.lineTo(0, y + h);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2, 2);
+      return tex;
+    }
+
+    function createExamPaperTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 2048;
+      canvas.height = 1440;
+      const ctx = canvas.getContext('2d');
+
+      // Cream paper base
+      ctx.fillStyle = '#f6f1e5';
+      ctx.fillRect(0, 0, 2048, 1440);
+
+      // Subtle paper fiber noise
+      for (let i = 0; i < 6000; i++) {
+        const x = Math.random() * 2048;
+        const y = Math.random() * 1440;
+        ctx.fillStyle = `rgba(120, 100, 70, ${Math.random() * 0.035})`;
+        ctx.fillRect(x, y, 2, 2);
+      }
+
+      // Center page fold shadow
+      const foldGrad = ctx.createLinearGradient(980, 0, 1070, 0);
+      foldGrad.addColorStop(0, 'rgba(0,0,0,0)');
+      foldGrad.addColorStop(0.48, 'rgba(80,60,35,0.12)');
+      foldGrad.addColorStop(0.52, 'rgba(255,255,255,0.22)');
+      foldGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = foldGrad;
+      ctx.fillRect(980, 0, 90, 1440);
+
+      // Left Seal Line (密封线)
+      ctx.strokeStyle = '#332c24';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([10, 8]);
+      ctx.beginPath();
+      ctx.moveTo(195, 60);
+      ctx.lineTo(195, 1380);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Vertical Seal Text
+      ctx.fillStyle = '#2d261f';
+      ctx.font = 'bold 28px "Noto Serif SC", serif';
+      const sealChars = ['密', '封', '线', '内', '不', '要', '答', '题'];
+      sealChars.forEach((ch, idx) => {
+        ctx.fillText(ch, 140, 240 + idx * 62);
+      });
+
+      ctx.font = '22px "Noto Serif SC", serif';
+      const fields = ['学校：________', '班级：________', '姓名：________', '准考证号：____'];
+      fields.forEach((f, idx) => {
+        ctx.fillText(f, 34, 900 + idx * 78);
+      });
+
+      // --- Left Page Header ---
+      ctx.fillStyle = '#221d17';
+      ctx.font = 'bold 24px "Noto Serif SC", serif';
+      ctx.fillText('绝密★启用前', 245, 115);
+
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 42px "Noto Serif SC", serif';
+      ctx.fillText('2026 年普通高等学校招生全国统一考试', 605, 185);
+      ctx.font = 'bold 64px "Noto Serif SC", serif';
+      ctx.fillText('数     学', 605, 265);
+
+      ctx.font = '22px "Noto Serif SC", serif';
+      ctx.fillText('本试卷共 2 页，满分 150 分。考试用时 120 分钟。', 605, 315);
+
+      // Divider line
+      ctx.strokeStyle = '#221d17';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(245, 340);
+      ctx.lineTo(965, 340);
+      ctx.stroke();
+
+      // Section III Title
+      ctx.textAlign = 'left';
+      ctx.font = 'bold 26px "Noto Serif SC", serif';
+      ctx.fillText('三、解答题：本题共 4 小题，共 48 分。解答应写出文字说明、', 245, 395);
+      ctx.fillText('证明过程或演算步骤。', 245, 432);
+
+      // Q18 Soft Highlight Box on Paper
+      ctx.fillStyle = 'rgba(245, 184, 65, 0.13)';
+      ctx.strokeStyle = 'rgba(217, 130, 43, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(235, 465, 740, 560, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      // Q18 Text
+      ctx.fillStyle = '#1e1914';
+      ctx.font = 'bold 26px "Noto Serif SC", serif';
+      ctx.fillText('18.（12 分）如图，在棱长为 2 的正方体 ABCD-A₁B₁C₁D₁ 中，', 255, 512);
+      ctx.font = '25px "Noto Serif SC", serif';
+      ctx.fillText('E、F、G 分别为棱 AB、BC、AA₁ 的中点。', 255, 552);
+      ctx.fillText('（1）求证：DB₁ ⊥ 平面 EFG；', 285, 598);
+      ctx.fillText('（2）求过 E、F、G 三点的截面面积；', 285, 642);
+      ctx.fillText('（3）求该正方体的外接球半径 R。', 285, 686);
+
+      // Printed 2D Cube Diagram under Q18
+      const cx = 610, cy = 855, s = 145;
+      const dx = 62, dy = -56;
+      const pA = [cx - s/2, cy + s/2];
+      const pB = [cx + s/2, cy + s/2];
+      const pA1 = [cx - s/2, cy - s/2];
+      const pB1 = [cx + s/2, cy - s/2];
+      const pD = [pA[0] + dx, pA[1] + dy];
+      const pC = [pB[0] + dx, pB[1] + dy];
+      const pD1 = [pA1[0] + dx, pA1[1] + dy];
+      const pC1 = [pB1[0] + dx, pB1[1] + dy];
+
+      ctx.strokeStyle = '#332b22';
+      ctx.lineWidth = 2.4;
+      // Dashed back edges
+      ctx.setLineDash([7, 6]);
+      ctx.beginPath();
+      ctx.moveTo(...pD); ctx.lineTo(...pA);
+      ctx.moveTo(...pD); ctx.lineTo(...pC);
+      ctx.moveTo(...pD); ctx.lineTo(...pD1);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Solid front edges
+      ctx.beginPath();
+      ctx.moveTo(...pA); ctx.lineTo(...pB); ctx.lineTo(...pC);
+      ctx.lineTo(...pC1); ctx.lineTo(...pD1); ctx.lineTo(...pA1); ctx.closePath();
+      ctx.moveTo(...pA1); ctx.lineTo(...pB1); ctx.lineTo(...pB);
+      ctx.moveTo(...pB1); ctx.lineTo(...pC1);
+      ctx.stroke();
+
+      // Printed midpoints E, F, G
+      const pE = [(pA[0]+pB[0])/2, (pA[1]+pB[1])/2];
+      const pF = [(pB[0]+pC[0])/2, (pB[1]+pC[1])/2];
+      const pG = [(pA[0]+pA1[0])/2, (pA[1]+pA1[1])/2];
+      ctx.fillStyle = '#221d17';
+      [pE, pF, pG].forEach(pt => {
+        ctx.beginPath();
+        ctx.arc(pt[0], pt[1], 5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.font = 'italic bold 24px Georgia, serif';
+      ctx.fillText('A', pA[0] - 26, pA[1] + 18);
+      ctx.fillText('B', pB[0] + 8, pB[1] + 20);
+      ctx.fillText('C', pC[0] + 12, pC[1] + 10);
+      ctx.fillText('D', pD[0] - 24, pD[1] + 6);
+      ctx.fillText('A₁', pA1[0] - 34, pA1[1] + 4);
+      ctx.fillText('B₁', pB1[0] - 8, pB1[1] + 28);
+      ctx.fillText('C₁', pC1[0] + 10, pC1[1] - 4);
+      ctx.fillText('D₁', pD1[0] - 10, pD1[1] - 14);
+      ctx.fillText('E', pE[0] - 8, pE[1] + 28);
+      ctx.fillText('F', pF[0] + 14, pF[1] + 14);
+      ctx.fillText('G', pG[0] - 28, pG[1] + 8);
+
+      // Q19 at bottom left
+      ctx.fillStyle = '#221d17';
+      ctx.font = 'bold 26px "Noto Serif SC", serif';
+      ctx.fillText('19.（12 分）已知函数 f(x) = eˣ - ax - 1 (a ∈ R) 。', 255, 1115);
+      // Red teacher circle around 19
+      ctx.strokeStyle = 'rgba(205, 55, 40, 0.72)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(275, 1106, 30, 18, -0.15, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.font = '24px "Noto Serif SC", serif';
+      ctx.fillText('（1）讨论 f(x) 的单调性；', 285, 1162);
+      ctx.fillText('（2）若 f(x) ≥ 0 恒成立，求 a 的值；', 285, 1205);
+      ctx.fillText('（3）证明：(1 + 1/2)(1 + 1/2²)...(1 + 1/2ⁿ) < e (n ∈ N*)。', 285, 1248);
+
+      // --- Right Page (Q20 & Q21) ---
+      ctx.fillStyle = '#221d17';
+      ctx.font = 'bold 26px "Noto Serif SC", serif';
+      ctx.fillText('20.（12 分）已知数列 {aₙ} 满足 a₁ = 1，aₙ₊₁ = 2aₙ + 1 (n ∈ N*)。', 1090, 175);
+      ctx.font = '24px "Noto Serif SC", serif';
+      ctx.fillText('（1）证明：数列 {aₙ + 1} 是等比数列，并求 {aₙ} 的通项公式；', 1120, 225);
+      ctx.fillText('（2）设 bₙ = n / (aₙ + 1)，求数列 {bₙ} 的前 n 项和 Tₙ。', 1120, 275);
+
+      ctx.font = 'bold 26px "Noto Serif SC", serif';
+      ctx.fillText('21.（12 分）如图，已知椭圆 C：x²/a² + y²/b² = 1 (a > b > 0) 的离心率为 √3/2，', 1090, 520);
+      ctx.font = '24px "Noto Serif SC", serif';
+      ctx.fillText('且过点 (√3, 1/2)。', 1090, 565);
+      ctx.fillText('（1）求椭圆 C 的方程；', 1120, 615);
+      ctx.fillText('（2）设动直线 l：y = kx + m 与椭圆 C 交于 A、B 两点，O 为', 1120, 662);
+      ctx.fillText('坐标原点。若 OA ⊥ OB，证明：点 O 到直线 l 的距离为定值。', 1120, 705);
+
+      // Printed Ellipse Diagram on Right Page
+      const ex = 1520, ey = 990;
+      ctx.strokeStyle = '#332b22';
+      ctx.lineWidth = 2.2;
+      // Axes
+      ctx.beginPath();
+      ctx.moveTo(ex - 250, ey); ctx.lineTo(ex + 250, ey);
+      ctx.moveTo(ex, ey + 160); ctx.lineTo(ex, ey - 160);
+      ctx.stroke();
+      // Ellipse
+      ctx.beginPath();
+      ctx.ellipse(ex, ey, 195, 108, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      // Line AB
+      ctx.beginPath();
+      ctx.moveTo(ex - 155, ey - 102); ctx.lineTo(ex + 185, ey - 12);
+      ctx.stroke();
+      ctx.font = 'italic 22px Georgia, serif';
+      ctx.fillText('x', ex + 235, ey + 26);
+      ctx.fillText('y', ex + 12, ey - 142);
+      ctx.fillText('O', ex - 22, ey + 24);
+      ctx.fillText('C', ex + 150, ey + 98);
+
+      // Page Footers
+      ctx.textAlign = 'center';
+      ctx.font = '20px "Noto Serif SC", serif';
+      ctx.fillStyle = '#5a5044';
+      ctx.fillText('— 3 —', 605, 1385);
+      ctx.fillText('— 4 —', 1520, 1385);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    // --- 5. Three.js Scene Setup ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xb87439);
+
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    container.appendChild(renderer.domElement);
+
+    // Warm Studio Lighting
+    const ambientLight = new THREE.AmbientLight(0xfff1dc, 0.72);
+    scene.add(ambientLight);
+
+    const mainLight = new THREE.DirectionalLight(0xfff5e4, 0.92);
+    mainLight.position.set(5, 11, 7);
+    mainLight.castShadow = true;
+    mainLight.shadow.mapSize.width = 2048;
+    mainLight.shadow.mapSize.height = 2048;
+    mainLight.shadow.camera.near = 1;
+    mainLight.shadow.camera.far = 30;
+    const dShadow = 9;
+    mainLight.shadow.camera.left = -dShadow;
+    mainLight.shadow.camera.right = dShadow;
+    mainLight.shadow.camera.top = dShadow;
+    mainLight.shadow.camera.bottom = -dShadow;
+    mainLight.shadow.bias = -0.0005;
+    scene.add(mainLight);
+
+    const warmFill = new THREE.PointLight(0xffbe6b, 0.65, 25);
+    warmFill.position.set(-5, 4, 4);
+    scene.add(warmFill);
+
+    // Wooden Desk
+    const deskGeo = new THREE.PlaneGeometry(42, 32);
+    const deskMat = new THREE.MeshStandardMaterial({
+      map: createWoodTexture(),
+      roughness: 0.78,
+      metalness: 0.04
+    });
+    const deskMesh = new THREE.Mesh(deskGeo, deskMat);
+    deskMesh.rotation.x = -Math.PI / 2;
+    deskMesh.position.y = -0.04;
+    deskMesh.receiveShadow = true;
+    scene.add(deskMesh);
+
+    // 2-Page Exam Paper Mesh
+    const paperWidth = 11.4;
+    const paperHeight = 8.0;
+    const paperGeo = new THREE.PlaneGeometry(paperWidth, paperHeight);
+    const paperMat = new THREE.MeshStandardMaterial({
+      map: createExamPaperTexture(),
+      roughness: 0.88,
+      metalness: 0.0
+    });
+    const paperMesh = new THREE.Mesh(paperGeo, paperMat);
+    paperMesh.rotation.x = -Math.PI / 2;
+    paperMesh.position.set(0, 0, 0);
+    paperMesh.receiveShadow = true;
+    scene.add(paperMesh);
+
+    // Subtle Paper Shadow Edge
+    const paperShadowGeo = new THREE.PlaneGeometry(paperWidth + 0.14, paperHeight + 0.14);
+    const paperShadowMat = new THREE.MeshBasicMaterial({
+      color: 0x2d1807,
+      transparent: true,
+      opacity: 0.22
+    });
+    const paperShadowMesh = new THREE.Mesh(paperShadowGeo, paperShadowMat);
+    paperShadowMesh.rotation.x = -Math.PI / 2;
+    paperShadowMesh.position.set(0.06, -0.02, 0.08);
+    scene.add(paperShadowMesh);
+
+    // Interactive Q18 Hover Highlight Plate (used in Overview mode)
+    const q18HoverGeo = new THREE.PlaneGeometry(4.1, 3.1);
+    const q18HoverMat = new THREE.MeshBasicMaterial({
+      color: 0xf5b841,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false
+    });
+    const q18HoverMesh = new THREE.Mesh(q18HoverGeo, q18HoverMat);
+    q18HoverMesh.rotation.x = -Math.PI / 2;
+    q18HoverMesh.position.set(-2.35, 0.015, 0.22);
+    scene.add(q18HoverMesh);
+
+    // --- 6. 3D Pop-Out Cube Group (Anchored above Q18 Diagram) ---
+    const CUBE_BASE_POS = new THREE.Vector3(-2.15, 1.72, 0.45);
+    const cubeGroup = new THREE.Group();
+    cubeGroup.position.copy(CUBE_BASE_POS);
+    scene.add(cubeGroup);
+
+    // Metallic Gold Cylindrical Edges
+    const goldEdgeMat = new THREE.MeshStandardMaterial({
+      color: 0xebd08d,
+      emissive: 0x704810,
+      emissiveIntensity: 0.25,
+      metalness: 0.72,
+      roughness: 0.28
+    });
+
+    function createCylinderBetween(p1, p2, radius, mat) {
+      const dir = new THREE.Vector3().subVectors(p2, p1);
+      const len = dir.length();
+      const geo = new THREE.CylinderGeometry(radius, radius, len, 12);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.copy(p1).add(p2).multiplyScalar(0.5);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      mesh.castShadow = true;
+      return mesh;
+    }
+
+    const edgesGroup = new THREE.Group();
+    CUBE_EDGE_PAIRS.forEach(([k1, k2]) => {
+      const p1 = uvwToVec3(...VERTICES_UVW[k1]);
+      const p2 = uvwToVec3(...VERTICES_UVW[k2]);
+      edgesGroup.add(createCylinderBetween(p1, p2, 0.026, goldEdgeMat));
+    });
+    cubeGroup.add(edgesGroup);
+
+    // Corner Gold Spheres
+    const cornerGeo = new THREE.SphereGeometry(0.052, 16, 16);
+    Object.values(VERTICES_UVW).forEach(uvw => {
+      const m = new THREE.Mesh(cornerGeo, goldEdgeMat);
+      m.position.copy(uvwToVec3(...uvw));
+      edgesGroup.add(m);
+    });
+
+    // Midpoint Glowing Spheres (E, F, G, H, I, J)
+    const midpointMeshes = {};
+    const midGeo = new THREE.SphereGeometry(0.068, 20, 20);
+    Object.entries(MIDPOINTS_UVW).forEach(([key, uvw]) => {
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xfff0b3,
+        emissive: 0xffaa22,
+        emissiveIntensity: 0.9,
+        roughness: 0.2
+      });
+      const m = new THREE.Mesh(midGeo, mat);
+      m.position.copy(uvwToVec3(...uvw));
+      m.visible = false;
+      cubeGroup.add(m);
+      midpointMeshes[key] = m;
+    });
+
+    // Center Point O
+    const centerOMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.065, 20, 20),
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: 0xffcc44,
+        emissiveIntensity: 1.0
+      })
+    );
+    centerOMesh.visible = false;
+    cubeGroup.add(centerOMesh);
+
+    // Step-by-Step Construction Lines (EF, EG, FH, HI, IJ, JG)
+    const stepLineMat = new THREE.MeshStandardMaterial({
+      color: 0xffe89e,
+      emissive: 0xffa61a,
+      emissiveIntensity: 0.95,
+      roughness: 0.25
+    });
+
+    function createSegmentMesh(k1, k2) {
+      const p1 = uvwToVec3(...MIDPOINTS_UVW[k1]);
+      const p2 = uvwToVec3(...MIDPOINTS_UVW[k2]);
+      const mesh = createCylinderBetween(p1, p2, 0.032, stepLineMat);
+      mesh.visible = false;
+      cubeGroup.add(mesh);
+      return mesh;
+    }
+
+    const segEF = createSegmentMesh('E', 'F');
+    const segEG = createSegmentMesh('E', 'G');
+    const segFH = createSegmentMesh('F', 'H');
+    const segHI = createSegmentMesh('H', 'I');
+    const segIJ = createSegmentMesh('I', 'J');
+    const segJG = createSegmentMesh('J', 'G');
+
+    // Stage 04: 6 Radial Decomposition Lines from O to E,F,H,I,J,G
+    const radialGroup = new THREE.Group();
+    const radialMat = new THREE.MeshBasicMaterial({
+      color: 0xfff6d6,
+      transparent: true,
+      opacity: 0.85
+    });
+    ['E', 'F', 'H', 'I', 'J', 'G'].forEach(k => {
+      const p = uvwToVec3(...MIDPOINTS_UVW[k]);
+      radialGroup.add(createCylinderBetween(new THREE.Vector3(0, 0, 0), p, 0.016, radialMat));
+    });
+    radialGroup.visible = false;
+    cubeGroup.add(radialGroup);
+
+    // Body Diagonal DB1 + Right-Angle Indicator at O
+    const auxGroup = new THREE.Group();
+    const pD = uvwToVec3(...VERTICES_UVW.D);
+    const pB1 = uvwToVec3(...VERTICES_UVW.B1);
+    const diagMat = new THREE.MeshStandardMaterial({
+      color: 0xffd2a6,
+      emissive: 0xe65c2e,
+      emissiveIntensity: 0.85
+    });
+    const diagDB1 = createCylinderBetween(pD, pB1, 0.022, diagMat);
+    auxGroup.add(diagDB1);
+
+    // Right-angle marker at O between DB1 and OE
+    const nDir = new THREE.Vector3(1, 1, 1).normalize();
+    const eDir = uvwToVec3(...MIDPOINTS_UVW.E).normalize();
+    const raSize = 0.24;
+    const raPts = [
+      nDir.clone().multiplyScalar(raSize),
+      nDir.clone().multiplyScalar(raSize).add(eDir.clone().multiplyScalar(raSize)),
+      eDir.clone().multiplyScalar(raSize)
+    ];
+    const raGeo = new THREE.BufferGeometry().setFromPoints(raPts);
+    const raLine = new THREE.Line(raGeo, new THREE.LineBasicMaterial({ color: 0xffffff }));
+    auxGroup.add(raLine);
+    auxGroup.visible = false;
+    cubeGroup.add(auxGroup);
+
+    // Luminous Fresnel Glass Circumsphere (Radius = sqrt(3))
+    const sphereGeo = new THREE.SphereGeometry(Math.sqrt(3), 48, 48);
+    const sphereMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.FrontSide,
+      uniforms: {
+        uColor: { value: new THREE.Color(0xffe1a8) },
+        uOpacity: { value: 0.0 }
+      },
+      vertexShader: `
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
+        void main() {
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vNormal = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mvPos.xyz);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uOpacity;
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
+        void main() {
+          float fresnel = pow(1.0 - max(dot(vNormal, vViewDir), 0.0), 2.4);
+          float alpha = (0.07 + fresnel * 0.58) * uOpacity;
+          gl_FragColor = vec4(uColor + vec3(0.18) * fresnel, alpha);
+        }
+      `
+    });
+    const circumsphereMesh = new THREE.Mesh(sphereGeo, sphereMat);
+    cubeGroup.add(circumsphereMesh);
+
+    // --- 7. Real-Time Exact Plane-Cube Slicing Engine (u + v + w = d) ---
+    const sectionGroup = new THREE.Group();
+    cubeGroup.add(sectionGroup);
+
+    const sectionMat = new THREE.MeshStandardMaterial({
+      color: 0xffb72b,
+      emissive: 0xe88310,
+      emissiveIntensity: 0.58,
+      transparent: true,
+      opacity: 0.76,
+      side: THREE.DoubleSide,
+      roughness: 0.25,
+      metalness: 0.1
+    });
+    const sectionMesh = new THREE.Mesh(new THREE.BufferGeometry(), sectionMat);
+    sectionGroup.add(sectionMesh);
+
+    const outlineMat = new THREE.LineBasicMaterial({ color: 0xfff3c4, linewidth: 2 });
+    const sectionOutline = new THREE.LineLoop(new THREE.BufferGeometry(), outlineMat);
+    sectionGroup.add(sectionOutline);
+
+    let currentSectionCenterLocal = new THREE.Vector3(0, 0, 0);
+
+    function updateSliceGeometry(d) {
+      const pts = [];
+      const eps = 1e-6;
+
+      // Intersect u + v + w = d with all 12 cube edges
+      CUBE_EDGE_PAIRS.forEach(([k1, k2]) => {
+        const a = VERTICES_UVW[k1];
+        const b = VERTICES_UVW[k2];
+        const fa = a[0] + a[1] + a[2] - d;
+        const fb = b[0] + b[1] + b[2] - d;
+
+        if (Math.abs(fa) < eps && Math.abs(fb) < eps) {
+          pts.push(uvwToVec3(...a), uvwToVec3(...b));
+        } else if (fa * fb <= 0) {
+          const t = fa / (fa - fb);
+          if (t >= -eps && t <= 1 + eps) {
+            const tc = Math.max(0, Math.min(1, t));
+            const u = a[0] + (b[0] - a[0]) * tc;
+            const v = a[1] + (b[1] - a[1]) * tc;
+            const w = a[2] + (b[2] - a[2]) * tc;
+            pts.push(uvwToVec3(u, v, w));
+          }
+        }
+      });
+
+      // Deduplicate intersection points
+      const uniquePts = [];
+      pts.forEach(p => {
+        if (!uniquePts.some(q => q.distanceTo(p) < 1e-4)) {
+          uniquePts.push(p);
+        }
+      });
+
+      if (uniquePts.length < 3) {
+        sectionMesh.visible = false;
+        sectionOutline.visible = false;
+        state.currentArea = 0;
+        state.currentShapeName = '无截面';
+        return;
+      }
+
+      // Compute centroid
+      const centroid = new THREE.Vector3();
+      uniquePts.forEach(p => centroid.add(p));
+      centroid.divideScalar(uniquePts.length);
+      currentSectionCenterLocal.copy(centroid);
+
+      // Orthonormal basis in plane X + Y + Z = d (since X=v, Y=w, Z=u -> X+Y+Z=u+v+w)
+      const normal = new THREE.Vector3(1, 1, 1).normalize();
+      const ref = new THREE.Vector3(1, -1, 0).normalize();
+      const bitangent = new THREE.Vector3().crossVectors(normal, ref).normalize();
+
+      // Sort vertices counter-clockwise around centroid
+      uniquePts.sort((p1, p2) => {
+        const d1 = new THREE.Vector3().subVectors(p1, centroid);
+        const d2 = new THREE.Vector3().subVectors(p2, centroid);
+        const a1 = Math.atan2(d1.dot(bitangent), d1.dot(ref));
+        const a2 = Math.atan2(d2.dot(bitangent), d2.dot(ref));
+        return a1 - a2;
+      });
+
+      // Build triangle fan geometry & compute exact 3D area
+      const positions = [];
+      let area = 0;
+      const vA = new THREE.Vector3();
+      const vB = new THREE.Vector3();
+      const cross = new THREE.Vector3();
+
+      for (let i = 1; i < uniquePts.length - 1; i++) {
+        const p0 = uniquePts[0];
+        const p1 = uniquePts[i];
+        const p2 = uniquePts[i + 1];
+        positions.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+
+        vA.subVectors(p1, p0);
+        vB.subVectors(p2, p0);
+        cross.crossVectors(vA, vB);
+        area += 0.5 * cross.length();
+      }
+
+      sectionMesh.geometry.dispose();
+      const newGeo = new THREE.BufferGeometry();
+      newGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      newGeo.computeVertexNormals();
+      sectionMesh.geometry = newGeo;
+
+      sectionOutline.geometry.dispose();
+      sectionOutline.geometry = new THREE.BufferGeometry().setFromPoints(uniquePts);
+
+      state.currentArea = area;
+      const absD = Math.abs(d);
+      if (absD < 0.02) {
+        state.currentShapeName = '正六边形';
+      } else if (absD < 0.99) {
+        state.currentShapeName = '截角正三角形';
+      } else {
+        state.currentShapeName = '正三角形';
+      }
+
+      updateSliceReadoutUI();
+    }
+
+    // --- 8. 3D-to-2D Projected HTML Labels & Floating Callouts ---
+    const labelsLayer = document.getElementById('labels-layer');
+    const labelSpecs = [
+      { id: 'A',  text: 'A',  pos: uvwToVec3(...VERTICES_UVW.A),  cls: '' },
+      { id: 'B',  text: 'B',  pos: uvwToVec3(...VERTICES_UVW.B),  cls: '' },
+      { id: 'C',  text: 'C',  pos: uvwToVec3(...VERTICES_UVW.C),  cls: '' },
+      { id: 'D',  text: 'D',  pos: uvwToVec3(...VERTICES_UVW.D),  cls: '' },
+      { id: 'A1', text: 'A₁', pos: uvwToVec3(...VERTICES_UVW.A1), cls: '' },
+      { id: 'B1', text: 'B₁', pos: uvwToVec3(...VERTICES_UVW.B1), cls: '' },
+      { id: 'C1', text: 'C₁', pos: uvwToVec3(...VERTICES_UVW.C1), cls: '' },
+      { id: 'D1', text: 'D₁', pos: uvwToVec3(...VERTICES_UVW.D1), cls: '' },
+      { id: 'E',  text: 'E',  pos: uvwToVec3(...MIDPOINTS_UVW.E), cls: 'mid' },
+      { id: 'F',  text: 'F',  pos: uvwToVec3(...MIDPOINTS_UVW.F), cls: 'mid' },
+      { id: 'G',  text: 'G',  pos: uvwToVec3(...MIDPOINTS_UVW.G), cls: 'mid' },
+      { id: 'H',  text: 'H',  pos: uvwToVec3(...MIDPOINTS_UVW.H), cls: 'mid' },
+      { id: 'I',  text: 'I',  pos: uvwToVec3(...MIDPOINTS_UVW.I), cls: 'mid' },
+      { id: 'J',  text: 'J',  pos: uvwToVec3(...MIDPOINTS_UVW.J), cls: 'mid' },
+      { id: 'O',  text: 'O',  pos: new THREE.Vector3(0, 0, 0),    cls: 'center-o' }
+    ];
+
+    const labelElements = {};
+    labelSpecs.forEach(spec => {
+      const el = document.createElement('div');
+      el.className = `vertex-label ${spec.cls}`;
+      el.textContent = spec.text;
+      labelsLayer.appendChild(el);
+      labelElements[spec.id] = { el, localPos: spec.pos };
+    });
+
+    // Floating Callout Pills
+    const sphereCalloutEl = document.createElement('div');
+    sphereCalloutEl.className = 'floating-callout';
+    sphereCalloutEl.innerHTML = '外接球 <i class="font-serif">R</i> = √3';
+    sphereCalloutEl.style.opacity = '0';
+    labelsLayer.appendChild(sphereCalloutEl);
+
+    const areaCalloutEl = document.createElement('div');
+    areaCalloutEl.className = 'floating-callout';
+    areaCalloutEl.innerHTML = '截面面积 = 3√3';
+    areaCalloutEl.style.opacity = '0';
+    labelsLayer.appendChild(areaCalloutEl);
+
+    function projectToScreen(worldVec) {
+      const v = worldVec.clone().project(camera);
+      return {
+        x: (v.x * 0.5 + 0.5) * window.innerWidth,
+        y: (-v.y * 0.5 + 0.5) * window.innerHeight,
+        visible: v.z < 1
+      };
+    }
+
+    // --- 9. Smooth Damped Orbital Camera Controller ---
+    const camState = {
+      theta: STAGES[0].cam.theta,
+      phi: STAGES[0].cam.phi,
+      radius: STAGES[0].cam.radius,
+      target: new THREE.Vector3(...STAGES[0].cam.target),
+      desiredTheta: STAGES[0].cam.theta,
+      desiredPhi: STAGES[0].cam.phi,
+      desiredRadius: STAGES[0].cam.radius,
+      desiredTarget: new THREE.Vector3(...STAGES[0].cam.target)
+    };
+
+    function setCameraGoal(camCfg) {
+      camState.desiredTheta = camCfg.theta;
+      camState.desiredPhi = camCfg.phi;
+      camState.desiredRadius = camCfg.radius;
+      camState.desiredTarget.set(...camCfg.target);
+    }
+
+    let isPointerDown = false;
+    let pointerStart = { x: 0, y: 0 };
+    let pointerMoved = false;
+    const raycaster = new THREE.Raycaster();
+    const mouseNDC = new THREE.Vector2();
+
+    function onPointerDown(clientX, clientY) {
+      isPointerDown = true;
+      pointerMoved = false;
+      pointerStart.x = clientX;
+      pointerStart.y = clientY;
+    }
+
+    function onPointerMove(clientX, clientY) {
+      if (state.mode === 'overview') {
+        mouseNDC.x = (clientX / window.innerWidth) * 2 - 1;
+        mouseNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(mouseNDC, camera);
+        const hits = raycaster.intersectObject(q18HoverMesh);
+        if (hits.length > 0) {
+          q18HoverMat.opacity = 0.28;
+          container.classList.add('pointer-hover');
+        } else {
+          q18HoverMat.opacity = 0.0;
+          container.classList.remove('pointer-hover');
+        }
+      } else {
+        container.classList.remove('pointer-hover');
+      }
+
+      if (!isPointerDown) return;
+      const dx = clientX - pointerStart.x;
+      const dy = clientY - pointerStart.y;
+      if (Math.hypot(dx, dy) > 4) pointerMoved = true;
+
+      pointerStart.x = clientX;
+      pointerStart.y = clientY;
+
+      camState.desiredTheta -= dx * 0.0075;
+      camState.desiredPhi = Math.max(0.25, Math.min(1.48, camState.desiredPhi - dy * 0.0065));
+    }
+
+    function onPointerUp(clientX, clientY) {
+      if (isPointerDown && !pointerMoved && state.mode === 'overview') {
+        mouseNDC.x = (clientX / window.innerWidth) * 2 - 1;
+        mouseNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(mouseNDC, camera);
+        if (raycaster.intersectObject(q18HoverMesh).length > 0) {
+          enterFocusMode();
+        }
+      }
+      isPointerDown = false;
+    }
+
+    container.addEventListener('mousedown', e => onPointerDown(e.clientX, e.clientY));
+    window.addEventListener('mousemove', e => onPointerMove(e.clientX, e.clientY));
+    window.addEventListener('mouseup', e => onPointerUp(e.clientX, e.clientY));
+
+    container.addEventListener('wheel', e => {
+      e.preventDefault();
+      camState.desiredRadius = Math.max(4.2, Math.min(17.5, camState.desiredRadius + e.deltaY * 0.005));
+    }, { passive: false });
+
+    // Touch Events for Mobile/Tablet
+    container.addEventListener('touchstart', e => {
+      if (e.touches.length === 1) {
+        onPointerDown(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: true });
+    container.addEventListener('touchmove', e => {
+      if (e.touches.length === 1) {
+        onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: true });
+    container.addEventListener('touchend', e => {
+      if (e.changedTouches.length === 1) {
+        onPointerUp(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+      }
+    }, { passive: true });
+
+    // --- 10. UI References & Synchronization ---
+    const rightPanel = document.getElementById('right-panel');
+    const bottomDockWrap = document.getElementById('bottom-dock-wrap');
+    const overviewBanner = document.getElementById('overview-banner');
+    const subtitleBar = document.getElementById('subtitle-bar');
+    const stageBadgeNum = document.getElementById('stage-badge-num');
+    const stageBadgeName = document.getElementById('stage-badge-name');
+    const subtitleText = document.getElementById('subtitle-text');
+    const timelineSlider = document.getElementById('timeline-slider');
+    const timeDisplay = document.getElementById('time-display');
+    const playIcon = document.getElementById('play-icon');
+    const playLabel = document.getElementById('play-label');
+    const sliceSlider = document.getElementById('slice-slider');
+    const sliceReadout = document.getElementById('slice-readout');
+
+    const leaderPathGlow = document.getElementById('leader-path-glow');
+    const leaderPathCore = document.getElementById('leader-path-core');
+    const leaderDotStart = document.getElementById('leader-dot-start');
+    const leaderDotEnd = document.getElementById('leader-dot-end');
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${m}:${r < 10 ? '0' : ''}${r}`;
+    }
+
+    function updateSliceReadoutUI() {
+      const dStr = (state.sliceD >= 0 ? '+' : '') + state.sliceD.toFixed(2);
+      const areaStr = Math.abs(state.sliceD) < 0.02 ? '3√3' : state.currentArea.toFixed(2);
+      sliceReadout.textContent = `d=${dStr} S=${areaStr}`;
+      areaCalloutEl.innerHTML = `截面面积 = ${areaStr} <span class="text-amber-700 text-[11px] font-normal">(${state.currentShapeName})</span>`;
+    }
+
+    function applyStageUI(stageId, moveCamera = true) {
+      state.stage = stageId;
+      const cfg = STAGES[stageId - 1];
+      stageBadgeNum.textContent = cfg.num;
+      stageBadgeName.textContent = cfg.name;
+      subtitleText.innerHTML = cfg.subtitle;
+
+      // Update chapter buttons
+      document.querySelectorAll('.chapter-btn').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.stage) === stageId);
+      });
+
+      // Update sub-question highlight
+      document.querySelectorAll('.subq-row').forEach(row => {
+        row.classList.toggle('active', Number(row.dataset.subq) === cfg.subq);
+      });
+
+      // Update chalkboard steps visibility & scroll
+      for (let i = 1; i <= 5; i++) {
+        const el = document.getElementById(`chalk-step-${i}`);
+        if (i <= cfg.chalkStep) {
+          el.classList.remove('opacity-30');
+        } else {
+          el.classList.add('opacity-30');
+        }
+        el.classList.toggle('active', i === cfg.chalkStep);
+      }
+      const activeStepEl = document.getElementById(`chalk-step-${cfg.chalkStep}`);
+      if (activeStepEl) {
+        activeStepEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      if (moveCamera && state.mode === 'focus') {
+        setCameraGoal(cfg.cam);
+      }
+    }
+
+    function jumpToStage(stageId) {
+      const cfg = STAGES[stageId - 1];
+      state.time = cfg.start + 0.05;
+      if (stageId < 6) {
+        state.sliceD = 0;
+        sliceSlider.value = '0';
+        updateSliceGeometry(0);
+      }
+      applyStageUI(stageId, true);
+    }
+
+    function enterOverviewMode() {
+      state.mode = 'overview';
+      state.playing = false;
+      updatePlayButtonUI();
+      rightPanel.classList.add('panel-hidden');
+      bottomDockWrap.classList.add('dock-hidden');
+      overviewBanner.classList.remove('banner-hidden');
+      setCameraGoal(OVERVIEW_CAM);
+    }
+
+    function enterFocusMode() {
+      state.mode = 'focus';
+      rightPanel.classList.remove('panel-hidden');
+      bottomDockWrap.classList.remove('dock-hidden');
+      overviewBanner.classList.add('banner-hidden');
+      q18HoverMat.opacity = 0;
+      setCameraGoal(STAGES[state.stage - 1].cam);
+      state.playing = true;
+      updatePlayButtonUI();
+    }
+
+    function updatePlayButtonUI() {
+      playIcon.textContent = state.playing ? '⏸' : '▶';
+      playLabel.textContent = state.playing ? '暂停讲解' : '开始讲解';
+    }
+
+    // --- 11. Bind All UI Event Listeners ---
+    document.getElementById('btn-play-pause').addEventListener('click', () => {
+      if (state.time >= TOTAL_DURATION - 0.1) state.time = 0;
+      state.playing = !state.playing;
+      updatePlayButtonUI();
+    });
+
+    document.getElementById('btn-replay').addEventListener('click', () => {
+      state.time = 0;
+      state.sliceD = 0;
+      sliceSlider.value = '0';
+      updateSliceGeometry(0);
+      state.playing = true;
+      updatePlayButtonUI();
+      applyStageUI(1, true);
+    });
+
+    document.querySelectorAll('.chapter-btn').forEach(btn => {
+      btn.addEventListener('click', () => jumpToStage(Number(btn.dataset.stage)));
+    });
+
+    document.querySelectorAll('.subq-row').forEach(row => {
+      row.addEventListener('click', () => {
+        const sq = Number(row.dataset.subq);
+        if (sq === 1) jumpToStage(5);
+        else if (sq === 2) jumpToStage(3);
+        else if (sq === 3) jumpToStage(5);
+      });
+    });
+
+    timelineSlider.addEventListener('input', e => {
+      state.time = parseFloat(e.target.value);
+      const found = STAGES.find(s => state.time >= s.start && state.time <= s.end) || STAGES[5];
+      if (found.id !== state.stage) applyStageUI(found.id, true);
+    });
+
+    sliceSlider.addEventListener('input', e => {
+      state.userDraggingSlice = true;
+      state.sliceD = parseFloat(e.target.value);
+      updateSliceGeometry(state.sliceD);
+      if (state.stage < 3) {
+        jumpToStage(6);
+        state.sliceD = parseFloat(e.target.value);
+        updateSliceGeometry(state.sliceD);
+      }
+    });
+    sliceSlider.addEventListener('change', () => {
+      state.userDraggingSlice = false;
+    });
+
+    document.getElementById('btn-slice-zero').addEventListener('click', () => {
+      state.sliceD = 0;
+      sliceSlider.value = '0';
+      updateSliceGeometry(0);
+    });
+
+    // Layer Toggles
+    function bindLayerToggle(id, key) {
+      const btn = document.getElementById(id);
+      btn.addEventListener('click', () => {
+        state.layers[key] = !state.layers[key];
+        btn.classList.toggle('on', state.layers[key]);
+      });
+    }
+    bindLayerToggle('toggle-sphere', 'sphere');
+    bindLayerToggle('toggle-section', 'section');
+    bindLayerToggle('toggle-aux', 'aux');
+    bindLayerToggle('toggle-labels', 'labels');
+
+    document.getElementById('btn-cc').addEventListener('click', () => {
+      state.ccVisible = !state.ccVisible;
+      subtitleText.style.opacity = state.ccVisible ? '1' : '0.18';
+    });
+
+    document.getElementById('btn-back-paper').addEventListener('click', enterOverviewMode);
+    document.getElementById('btn-enter-q18').addEventListener('click', enterFocusMode);
+
+    document.getElementById('btn-prev-step').addEventListener('click', () => {
+      jumpToStage(Math.max(1, state.stage - 1));
+    });
+    document.getElementById('btn-next-step').addEventListener('click', () => {
+      jumpToStage(Math.min(6, state.stage + 1));
+    });
+    document.getElementById('btn-reset-all').addEventListener('click', () => {
+      state.sliceD = 0;
+      sliceSlider.value = '0';
+      updateSliceGeometry(0);
+      jumpToStage(1);
+      state.playing = true;
+      updatePlayButtonUI();
+    });
+
+    // --- 12. Main Animation & State-Driven 3D Choreography Loop ---
+    const clock = new THREE.Clock();
+
+    function updateDynamicLeaderLine(show) {
+      if (!show || state.mode !== 'focus' || window.innerWidth < 768) {
+        leaderPathGlow.setAttribute('d', '');
+        leaderPathCore.setAttribute('d', '');
+        leaderDotStart.setAttribute('cx', -50);
+        leaderDotEnd.setAttribute('cx', -50);
+        return;
+      }
+
+      const activeChalk = document.getElementById(`chalk-step-${STAGES[state.stage - 1].chalkStep}`);
+      if (!activeChalk) return;
+
+      const rect = activeChalk.getBoundingClientRect();
+      const startX = rect.left - 4;
+      const startY = rect.top + rect.height * 0.5;
+
+      const worldSecCenter = currentSectionCenterLocal.clone().applyMatrix4(cubeGroup.matrixWorld);
+      const endPt = projectToScreen(worldSecCenter);
+      if (!endPt.visible) return;
+
+      const cx1 = startX - 95;
+      const cy1 = startY + 25;
+      const cx2 = endPt.x + 85;
+      const cy2 = endPt.y - 35;
+
+      const pathStr = `M ${startX} ${startY} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${endPt.x} ${endPt.y}`;
+      leaderPathGlow.setAttribute('d', pathStr);
+      leaderPathCore.setAttribute('d', pathStr);
+      leaderDotStart.setAttribute('cx', startX);
+      leaderDotStart.setAttribute('cy', startY);
+      leaderDotEnd.setAttribute('cx', endPt.x);
+      leaderDotEnd.setAttribute('cy', endPt.y);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      // Advance timeline if playing
+      if (state.playing && state.mode === 'focus') {
+        state.time += dt;
+        if (state.time >= TOTAL_DURATION) {
+          state.time = TOTAL_DURATION;
+          state.playing = false;
+          updatePlayButtonUI();
+        }
+        const matched = STAGES.find(s => state.time >= s.start && state.time <= s.end) || STAGES[5];
+        if (matched.id !== state.stage) {
+          applyStageUI(matched.id, true);
+        }
+      }
+
+      timelineSlider.value = state.time.toFixed(2);
+      timeDisplay.textContent = `${formatTime(state.time)} / 0:52`;
+
+      // Smooth damped camera orbit
+      const damp = 1 - Math.exp(-5.5 * dt);
+      camState.theta += (camState.desiredTheta - camState.theta) * damp;
+      camState.phi += (camState.desiredPhi - camState.phi) * damp;
+      camState.radius += (camState.desiredRadius - camState.radius) * damp;
+      camState.target.lerp(camState.desiredTarget, damp);
+
+      camera.position.set(
+        camState.target.x + camState.radius * Math.sin(camState.phi) * Math.sin(camState.theta),
+        camState.target.y + camState.radius * Math.cos(camState.phi),
+        camState.target.z + camState.radius * Math.sin(camState.phi) * Math.cos(camState.theta)
+      );
+      camera.lookAt(camState.target);
+
+      // --- 3D Choreography Driven by Timeline & Mode ---
+      const t = state.time;
+
+      // Pop-out rise animation (Overview flattens cube into paper; Stage 01 lifts it out)
+      const targetPop = state.mode === 'overview' ? 0.0 : Math.min(1.0, Math.max(0.05, t / 2.6));
+      const smoothPop = targetPop * targetPop * (3 - 2 * targetPop);
+      cubeGroup.scale.set(
+        0.78 + 0.22 * smoothPop,
+        Math.max(0.01, smoothPop),
+        0.78 + 0.22 * smoothPop
+      );
+      cubeGroup.position.y = 0.03 + (CUBE_BASE_POS.y - 0.03) * smoothPop + (state.mode === 'focus' ? Math.sin(elapsed * 1.4) * 0.035 : 0);
+      cubeGroup.visible = state.mode === 'focus' || smoothPop > 0.02;
+
+      // Midpoints E, F, G appear in Stage 01; H, I, J appear in Stage 03
+      const showEFG = state.mode === 'focus' && t >= 2.2;
+      const showHIJ = state.mode === 'focus' && t >= 18.5;
+      midpointMeshes.E.visible = showEFG;
+      midpointMeshes.F.visible = showEFG;
+      midpointMeshes.G.visible = showEFG;
+      midpointMeshes.H.visible = showHIJ;
+      midpointMeshes.I.visible = showHIJ;
+      midpointMeshes.J.visible = showHIJ;
+
+      // Construction lines
+      const showStage2Lines = state.mode === 'focus' && t >= 9.0 && Math.abs(state.sliceD) < 0.02;
+      const showStage3Lines = state.mode === 'focus' && t >= 18.5 && Math.abs(state.sliceD) < 0.02;
+      segEF.visible = showStage2Lines;
+      segEG.visible = showStage2Lines && t >= 12.0;
+      segFH.visible = showStage3Lines;
+      segHI.visible = showStage3Lines && t >= 20.0;
+      segIJ.visible = showStage3Lines && t >= 21.5;
+      segJG.visible = showStage3Lines && t >= 22.8;
+
+      // Cross-section polygon visibility
+      const showSection = state.mode === 'focus' && state.layers.section && (t >= 23.2 || Math.abs(state.sliceD) > 0.02);
+      sectionMesh.visible = showSection;
+      sectionOutline.visible = showSection;
+      if (showSection) {
+        sectionMat.emissiveIntensity = 0.52 + Math.sin(elapsed * 2.4) * 0.1;
+      }
+
+      // Stage 04: 6 Radial Decomposition Triangles
+      radialGroup.visible = state.mode === 'focus' && state.layers.aux && t >= 27.2 && t < 38.0 && Math.abs(state.sliceD) < 0.02;
+
+      // Stage 05: Body Diagonal DB1, Center O, Circumsphere
+      const showDiag = state.mode === 'focus' && state.layers.aux && t >= 37.2;
+      auxGroup.visible = showDiag;
+      centerOMesh.visible = state.mode === 'focus' && t >= 27.2;
+
+      const targetSphereOpacity = (state.mode === 'focus' && state.layers.sphere && t >= 38.0) ? 1.0 : 0.0;
+      sphereMat.uniforms.uOpacity.value += (targetSphereOpacity - sphereMat.uniforms.uOpacity.value) * Math.min(1, dt * 4.0);
+      circumsphereMesh.visible = sphereMat.uniforms.uOpacity.value > 0.01;
+
+      // Stage 06: Gentle Auto-Slice Demonstration (when playing & user not dragging)
+      if (state.playing && state.mode === 'focus' && t >= 46.5 && !state.userDraggingSlice) {
+        const localT = (t - 46.5) / 5.5; // 0 to 1
+        const demoD = -0.72 * Math.sin(localT * Math.PI * 0.85);
+        state.sliceD = demoD;
+        sliceSlider.value = demoD.toFixed(2);
+        updateSliceGeometry(demoD);
+      }
+
+      // Update 3D-to-2D Projected Labels
+      const showLabels = state.mode === 'focus' && state.layers.labels && smoothPop > 0.6;
+      Object.entries(labelElements).forEach(([id, item]) => {
+        let vis = showLabels;
+        if (['E', 'F', 'G'].includes(id)) vis = vis && showEFG;
+        if (['H', 'I', 'J'].includes(id)) vis = vis && showHIJ;
+        if (id === 'O') vis = vis && centerOMesh.visible;
+
+        if (!vis) {
+          item.el.style.opacity = '0';
+          return;
+        }
+        const worldPos = item.localPos.clone().multiplyScalar(1.14).applyMatrix4(cubeGroup.matrixWorld);
+        const pt = projectToScreen(worldPos);
+        if (pt.visible) {
+          item.el.style.left = `${pt.x}px`;
+          item.el.style.top = `${pt.y}px`;
+          item.el.style.opacity = '1';
+        } else {
+          item.el.style.opacity = '0';
+        }
+      });
+
+      // Floating Callout: Circumsphere R = √3
+      if (circumsphereMesh.visible && sphereMat.uniforms.uOpacity.value > 0.4 && showLabels) {
+        const calloutWorld = new THREE.Vector3(1.15, 1.55, -0.35).applyMatrix4(cubeGroup.matrixWorld);
+        const pt = projectToScreen(calloutWorld);
+        sphereCalloutEl.style.left = `${pt.x}px`;
+        sphereCalloutEl.style.top = `${pt.y}px`;
+        sphereCalloutEl.style.opacity = '1';
+      } else {
+        sphereCalloutEl.style.opacity = '0';
+      }
+
+      // Floating Callout: Slice Area (when slicing or Stage 06)
+      if (showSection && (Math.abs(state.sliceD) > 0.03 || state.stage === 6) && showLabels) {
+        const areaWorld = currentSectionCenterLocal.clone().add(new THREE.Vector3(-1.35, -0.15, 0.2)).applyMatrix4(cubeGroup.matrixWorld);
+        const pt = projectToScreen(areaWorld);
+        areaCalloutEl.style.left = `${pt.x}px`;
+        areaCalloutEl.style.top = `${pt.y}px`;
+        areaCalloutEl.style.opacity = '1';
+      } else {
+        areaCalloutEl.style.opacity = '0';
+      }
+
+      // Dynamic Curved SVG Leader Line
+      updateDynamicLeaderLine(state.stage >= 3 && showSection);
+
+      renderer.render(scene, camera);
+    }
+
+    // --- 13. Resize Handler & Startup ---
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.onload = function () {
+      updateSliceGeometry(0);
+      applyStageUI(1, true);
+      updatePlayButtonUI();
+      animate();
+    };
+  </script>
+</body>
+</html>
